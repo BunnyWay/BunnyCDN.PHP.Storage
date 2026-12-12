@@ -249,11 +249,12 @@ class Client
 
         $path = ltrim($path, '/');
 
-        if ($isDirectory) {
+        if ($isDirectory && !str_ends_with($path, '/')) {
             $path = $path.'/';
         }
 
-        return $path;
+        // Keep object names in the URI path without double-encoding existing escapes.
+        return str_replace(['?', '#'], ['%3F', '%23'], $path);
     }
 
     /**

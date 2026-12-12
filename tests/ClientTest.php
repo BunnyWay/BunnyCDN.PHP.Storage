@@ -4,6 +4,42 @@ namespace Bunny\Storage;
 
 class ClientTest extends \PHPUnit\Framework\TestCase
 {
+    public function testObjectNamesAreNotParsedAsQueryStringsOrFragments()
+    {
+        $handler = new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(201),
+            new \GuzzleHttp\Psr7\Response(200),
+            new \GuzzleHttp\Psr7\Response(200),
+        ]);
+        $httpClient = new \GuzzleHttp\Client(['handler' => $handler, 'base_uri' => 'https://example.invalid/']);
+        $client = new Client('key', 'test', Region::FALKENSTEIN, $httpClient);
+
+        $client->putContents('reports/total#1.txt', 'data');
+        $this->assertSame('/test/reports/total%231.txt', $handler->getLastRequest()->getRequestTarget());
+
+        $client->getContents('/test/reports/total?draft.txt');
+        $this->assertSame('/test/reports/total%3Fdraft.txt', $handler->getLastRequest()->getRequestTarget());
+
+        $client->delete('reports/total%231%3Fdraft.txt');
+        $this->assertSame('/test/reports/total%231%3Fdraft.txt', $handler->getLastRequest()->getRequestTarget());
+    }
+
+    public function testDirectoryPathsKeepOneTrailingSlash()
+    {
+        $handler = new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(200, [], '[]'),
+            new \GuzzleHttp\Psr7\Response(200),
+        ]);
+        $httpClient = new \GuzzleHttp\Client(['handler' => $handler, 'base_uri' => 'https://example.invalid/']);
+        $client = new Client('key', 'test', Region::FALKENSTEIN, $httpClient);
+
+        $client->listFiles('reports/#1/');
+        $this->assertSame('/test/reports/%231/', $handler->getLastRequest()->getRequestTarget());
+
+        $client->deleteMultiple(['reports/drafts/']);
+        $this->assertSame('/test/reports/drafts/', $handler->getLastRequest()->getRequestTarget());
+    }
+
     /**
      * @dataProvider deleteDataProvider
      */
