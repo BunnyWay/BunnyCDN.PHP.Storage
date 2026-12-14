@@ -172,4 +172,45 @@ class ClientTest extends \PHPUnit\Framework\TestCase
             return true;
         };
     }
+
+    /**
+     * @dataProvider pathNormalizationDataProvider
+     */
+    public function testPathNormalization(string $provided, string $expected)
+    {
+        $thenPromise = $this->createMock(\GuzzleHttp\Promise\Promise::class);
+        $thenPromise->expects($this->once())->method('wait');
+
+        $httpPromise = $this->createMock(\GuzzleHttp\Promise\Promise::class);
+        $httpPromise->expects($this->once())->method('then')->willReturn($thenPromise);
+
+        $httpClient = $this->createMock(\GuzzleHttp\Client::class);
+        $httpClient->expects($this->once())->method('requestAsync')->with('PUT', 'test/'.$expected, [
+            'headers' => ['Checksum' => '9F86D081884C7D659A2FEAA0C55AD015A3BF4F1B2B0B822CD15D6C15B0F00A08'],
+            'body' => 'test',
+        ])->willReturn($httpPromise);
+
+        $client = new Client('abc1234d', 'test', Region::FALKENSTEIN, $httpClient);
+        $client->putContents($provided, 'test');
+    }
+
+    public static function pathNormalizationDataProvider(): array
+    {
+        return [
+            ['a.txt', 'a.txt'],
+            ['a/b.txt', 'a/b.txt'],
+            ['a//b.txt', 'a/b.txt'],
+            ['a#b.txt', 'a%23b.txt'],
+            ['a\b.txt', 'a/b.txt'],
+            ['a:b.txt', 'a:b.txt'],
+            ['a@b.txt', 'a@b.txt'],
+            ['a\'b.txt', 'a\'b.txt'],
+            ['a"b.txt', 'ab.txt'],
+            ['a<b.txt', 'ab.txt'],
+            ['a>b.txt', 'ab.txt'],
+            ['a<b>.txt', 'ab.txt'],
+            ['a/"/</b>.txt', 'a/b.txt'],
+            ['a?b.txt', 'a'],
+        ];
+    }
 }

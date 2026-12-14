@@ -230,13 +230,27 @@ class Client
         return $this->createFileInfo($metadata);
     }
 
+    private const PATH_REPLACEMENTS = [
+        '#' => '%23',
+        '<' => '',
+        '>' => '',
+        '"' => '',
+        '\\' => '/',
+    ];
+
     private function normalizePath(string $path, bool $isDirectory = false): string
     {
         if (!str_starts_with($path, "/{$this->storageZoneName}/") && !str_starts_with($path, "{$this->storageZoneName}/")) {
             $path = "{$this->storageZoneName}/".$path;
         }
 
-        $path = str_replace('\\', '/', $path);
+        $path = str_replace(array_keys(self::PATH_REPLACEMENTS), array_values(self::PATH_REPLACEMENTS), $path);
+
+        // storage strips everything after `?`
+        $pos = strpos($path, '?');
+        if (false !== $pos) {
+            $path = substr($path, 0, $pos);
+        }
 
         if (!$isDirectory && '/' !== $path && str_ends_with($path, '/')) {
             throw new Exception('The requested path is invalid.');
